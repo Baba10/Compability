@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Persönlicher Kennenlern-Fragebogen</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF für den direkten & zuverlässigen PDF-Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        apple: {
+                            bg: '#F5F5F7',
+                            card: '#FFFFFF',
+                            text: '#1D1D1F',
+                            secondary: '#86868B',
+                            blue: '#0071E3',
+                            blueHover: '#0077ED',
+                            lightBorder: '#E5E5EA',
+                        }
+                    },
+                    boxShadow: {
+                        'apple': '0 4px 24px rgba(0, 0, 0, 0.04)',
+                        'apple-hover': '0 8px 32px rgba(0, 0, 0, 0.08)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F5F5F7;
+            color: #1D1D1F;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        /* Sanfte Übergänge */
+        .fade-in {
+            animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Benutzerdefinierte Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D1D1D6;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #AEAEB2;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between selection:bg-apple-blue selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-30 backdrop-blur-xl bg-white/80 border-b border-apple-lightBorder/60">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-full bg-apple-text text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <span class="font-semibold text-base tracking-tight text-apple-text">Kennenlern-Profil</span>
+            </div>
+
+            <!-- Fortschrittsanzeige (nur im Fragebogen sichtbar) -->
+            <div id="header-progress-container" class="hidden items-center space-x-3">
+                <span id="header-progress-text" class="text-xs font-medium text-apple-secondary">0 / 14 Pflichtfragen</span>
+                <div class="w-24 sm:w-32 h-1.5 bg-apple-lightBorder rounded-full overflow-hidden">
+                    <div id="header-progress-bar" class="h-full bg-apple-blue transition-all duration-500 ease-out rounded-full" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Dezenter Admin-Zugang -->
+            <button onclick="openAdminModal()" title="Auswertungen ansehen" class="p-2 text-apple-secondary hover:text-apple-text rounded-full hover:bg-black/5 transition-colors">
+                <i data-lucide="lock" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Hauptbereich -->
+    <main id="app-container" class="flex-grow max-w-3xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12">
+        <!-- Inhalte werden dynamisch via JS gerendert -->
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-6 text-center text-xs text-apple-secondary">
+        <p>Vertrauliche Übermittlung &bull; Alle Angaben werden direkt weitergeleitet</p>
+    </footer>
+
+    <!-- Toast Benachrichtigung (Ersatz für alert) -->
+    <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center space-y-2 w-full max-w-md px-4"></div>
+
+    <!-- Admin Login / Bestätigungs-Modal -->
+    <div id="modal-overlay" class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div id="modal-content" class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-apple-lightBorder/50 fade-in">
+            <!-- Modal Inhalt via JS -->
+        </div>
+    </div>
+
+    <script>
+        /* =====================================================================
+           1. KONFIGURATION & FRAGENKATALOG
+           Hier kannst du Passwörter, E-Mail-Adresse oder Webhook anpassen.
+           ===================================================================== */
+        const CONFIG = {
+            // Passwort für die Person, die den Fragebogen ausfüllt
+            ACCESS_PASSWORD: "LoveIsland2027",
+            
+            // Passwort für deine persönliche Auswertungs- / Admin-Ansicht
+            ADMIN_PASSWORD: "Admin2026",
+            
+            // Deine E-Mail-Adresse für die direkte E-Mail-Übertragung (optional eintragen)
+            RECIPIENT_EMAIL: "",
+            
+            // Optional: Falls du einen kostenlosen Formular-Dienst wie Formspree (https://formspree.io)
+            // oder Web3Forms nutzt, trage hier die Endpoint-URL ein, um Antworten automatisch zu empfangen:
+            WEBHOOK_URL: "",
+            
+            // Speicher-Schlüssel im Browser
+            STORAGE_KEY: "kennenlern_fragebogen_submissions_v1"
+        };
+
+        // Strukturierter Fragenkatalog exakt nach deinen Vorgaben
+        const QUESTIONNAIRE_CATEGORIES = [
+            {
+                id: "stability",
+                emoji: "🧠",
+                title: "Persönliche Stabilität & Lebensziele",
+                subtitle: "Ein kurzer Blick auf deinen aktuellen Stand und deine Pläne.",
+                optional: false,
+                questions: [
+                    {
+                        id: "q1",
+                        number: 1,
+                        text: "Hast du eine abgeschlossene Ausbildung oder ein Studium?",
+                        options: ["Ja", "Nein", "Abgebrochen", "In Planung"],
+                        scores: { "Ja": 10, "In Planung": 7, "Abgebrochen": 3, "Nein": 1 }
+                    },
+                    {
+                        id: "q2",
+                        number: 2,
+                        text: "Hast du Ziele im Leben?",
+                        options: ["Ja, klar definierte Ziele", "Einige Vorstellungen", "Noch nicht wirklich", "Nein"],
+                        scores: { "Ja, klar definierte Ziele": 10, "Einige Vorstellungen": 7, "Noch nicht wirklich": 3, "Nein": 0 }
+                    },
+                    {
+                        id: "q3",
+                        number: 3,
+                        text: "Wie lange arbeitest du schon in deinem Beruf?",
+                        options: ["Unter 1 Jahr", "1–3 Jahre", "3–10 Jahre", "Mehr als 10 Jahre", "Bin derzeit nicht berufstätig"],
+                        scores: { "Mehr als 10 Jahre": 10, "3–10 Jahre": 10, "1–3 Jahre": 8, "Unter 1 Jahr": 6, "Bin derzeit nicht berufstätig": 2 }
+                    },
+                    {
+                        id: "q4",
+                        number: 4,
+                        text: "Hast du einen Führerschein?",
+                        options: ["Ja", "Nein"],
+                        scores: { "Ja": 8, "Nein": 2 }
+                    },
+                    {
+                        id: "q5",
+                        number: 5,
+                        text: "Hast du ein Auto?",
+                        options: ["Ja", "Nein"],
+                        scores: { "Ja": 8, "Nein": 3 }
+                    }
+                ]
+            },
+            {
+                id: "family",
+                emoji: "🧬",
+                title: "Familiärer Hintergrund & Bindung",
+                subtitle: "Wie wichtig dir Familie, Freunde und gemeinsame Zeit sind.",
+                optional: false,
+                questions: [
+                    {
+                        id: "q6",
+                        number: 6,
+                        text: "Hast du eine große Familie?",
+                        options: ["Ja", "Nein", "Kompliziert"],
+                        scores: { "Ja": 10, "Nein": 7, "Kompliziert": 4 }
+                    },
+                    {
+                        id: "q7",
+                        number: 7,
+                        text: "Bist du ein Scheidungskind?",
+                        options: ["Ja", "Nein", "Teilweise / Patchwork"],
+                        scores: { "Nein": 8, "Teilweise / Patchwork": 7, "Ja": 7 }
+                    },
+                    {
+                        id: "q8",
+                        number: 8,
+                        text: "Genießt du die Gesellschaft von Familie und Freunden?",
+                        options: ["Sehr", "Eher ja", "Weniger", "Gar nicht"],
+                        scores: { "Sehr": 10, "Eher ja": 8, "Weniger": 3, "Gar nicht": 0 }
+                    },
+                    {
+                        id: "q9",
+                        number: 9,
+                        text: "Lieber ein Çay mit der ganzen Familie oder allein auf dem Sofa?",
+                        options: ["Çay mit der Familie", "Allein auf dem Sofa", "Beides je nach Stimmung"],
+                        scores: { "Çay mit der Familie": 10, "Beides je nach Stimmung": 9, "Allein auf dem Sofa": 3 }
+                    }
+                ]
+            },
+            {
+                id: "communication",
+                emoji: "💬",
+                title: "Kommunikation & Konfliktverhalten",
+                subtitle: "Wie du im Alltag mit Stress, Freiraum und Herausforderungen umgehst.",
+                optional: false,
+                questions: [
+                    {
+                        id: "q10",
+                        number: 10,
+                        text: "Bist du eher jemand, der Probleme konstruktiv regelt oder emotional reagiert?",
+                        options: ["Konstruktiv", "Emotional", "Kommt auf die Situation an"],
+                        scores: { "Konstruktiv": 10, "Kommt auf die Situation an": 6, "Emotional": 2 }
+                    },
+                    {
+                        id: "q11",
+                        number: 11,
+                        text: "Bist du schnell gestresst?",
+                        options: ["Ja", "Nein", "Manchmal"],
+                        scores: { "Nein": 10, "Manchmal": 6, "Ja": 2 }
+                    },
+                    {
+                        id: "q12",
+                        number: 12,
+                        text: "Wie wichtig ist dir dein eigener Freiraum bzw. der deines Partners?",
+                        options: ["Sehr wichtig", "Ausgeglichen", "Weniger wichtig", "Kein Thema für mich"],
+                        scores: { "Ausgeglichen": 10, "Sehr wichtig": 8, "Weniger wichtig": 5, "Kein Thema für mich": 3 }
+                    }
+                ]
+            },
+            {
+                id: "lifestyle",
+                emoji: "🍷",
+                title: "Lebensstil & Risikoverhalten",
+                subtitle: "Kleine Gewohnheiten im Alltag.",
+                optional: false,
+                questions: [
+                    {
+                        id: "q13",
+                        number: 13,
+                        text: "Trinkst du gerne Alkohol?",
+                        options: ["Ja, regelmäßig", "Gelegentlich", "Selten", "Gar nicht"],
+                        scores: { "Gar nicht": 10, "Selten": 9, "Gelegentlich": 6, "Ja, regelmäßig": 1 }
+                    },
+                    {
+                        id: "q14",
+                        number: 14,
+                        text: "Rauchst du?",
+                        options: ["Ja", "Gelegentlich", "Nein"],
+                        scores: { "Nein": 10, "Gelegentlich": 4, "Ja": 0 }
+                    }
+                ]
+            },
+            {
+                id: "redflags",
+                emoji: "🆘",
+                title: "Zusätzliche Red-Flag-Fragen (optional)",
+                subtitle: "Diese Fragen sind freiwillig – beantworte sie gerne, wenn du magst.",
+                optional: true,
+                questions: [
+                    {
+                        id: "q15",
+                        number: 15,
+                        text: "Wie gehst du mit Kritik um?",
+                        options: ["Gut – ich reflektiere", "Neutral – je nach Ton", "Schlecht – ich nehme es persönlich"],
+                        scores: { "Gut – ich reflektiere": 10, "Neutral – je nach Ton": 6, "Schlecht – ich nehme es persönlich": 0 }
+                    },
+                    {
+                        id: "q16",
+                        number: 16,
+                        text: "Warst du schon einmal in einer toxischen Beziehung?",
+                        options: ["Ja", "Nein", "Ich weiß es nicht"],
+                        scores: { "Nein": 10, "Ja": 6, "Ich weiß es nicht": 2 }
+                    },
+                    {
+                        id: "q17",
+                        number: 17,
+                        text: "Wie gehst du mit finanzieller Verantwortung um?",
+                        options: ["Ich plane und spare", "Ich komme zurecht", "Ich lebe im Moment", "Schulden sind leider ein Thema"],
+                        scores: { "Ich plane und spare": 10, "Ich komme zurecht": 7, "Ich lebe im Moment": 3, "Schulden sind leider ein Thema": 0 }
+                    }
+                ]
+            }
+        ];
+
+        // Lustige Auswertungs-Stufen basierend auf dem erreichten Prozentwert
+        const COMPATIBILITY_TIERS = [
+            {
+                minPercent: 85,
+                badge: "🏆 GOLDEN TICKET • TRAUM-MATCH",
+                emoji: "💍🔥",
+                headline: "Jackpot! Pack schon mal die Koffer für Love Island!",
+                subtext: "Herzlichen Glückwunsch – du hast den Algorithmus geknackt! Çay-tauglich, bodenständig und fast schon verdächtig perfekt. Wann heiraten wir?",
+                accentBg: "bg-emerald-50",
+                accentText: "text-emerald-700",
+                barColor: "bg-emerald-500",
+                borderColor: "border-emerald-200"
+            },
+            {
+                minPercent: 68,
+                badge: "✨ STARKER KANDIDAT",
+                emoji: "🥂😎",
+                headline: "Oha, gar nicht mal so übel!",
+                subtext: "Definitiv kein Zonk! Ein paar kleine Ecken und Kanten machen dich nur spannender. Für ein erstes Date auf einen Çay reicht das locker!",
+                accentBg: "bg-blue-50",
+                accentText: "text-apple-blue",
+                barColor: "bg-apple-blue",
+                borderColor: "border-blue-200"
+            },
+            {
+                minPercent: 48,
+                badge: "🤔 WACKELKANDIDAT",
+                emoji: "🎢😬",
+                headline: "Hmm... knapp an der Red-Flag vorbeigeschrammt!",
+                subtext: "Du bist wie ein Überraschungsei – man weiß nicht genau, ob Drama oder Traumdate drinsteckt. Da müssen wir beim ersten Treffen wohl genau nachhaken!",
+                accentBg: "bg-amber-50",
+                accentText: "text-amber-700",
+                barColor: "bg-amber-500",
+                borderColor: "border-amber-200"
+            },
+            {
+                minPercent: 0,
+                badge: "🚨 ZONK-ALARM • TOR 3",
+                emoji: "🐷💨",
+                headline: "Möööp! Ich glaube, du bist ein Zonk!",
+                subtext: "Leider hat es diesmal nicht gepasst! Du hast erfolgreich fast jede Red-Flag mitgenommen. Aber Kopf hoch: Irgendwo wartet bestimmt jemand, der genau auf dieses Chaos steht!",
+                accentBg: "bg-red-50",
+                accentText: "text-red-700",
+                barColor: "bg-red-500",
+                borderColor: "border-red-200"
+            }
+        ];
+
+        // Berechnet Punkte, Maximalpunkte, Prozentwert und die passende lustige Stufe
+        function calculateCompatibility(answers) {
+            let earnedPoints = 0;
+            let maxPossiblePoints = 0;
+            const categoryBreakdown = [];
+
+            QUESTIONNAIRE_CATEGORIES.forEach(cat => {
+                let catEarned = 0;
+                let catMax = 0;
+
+                cat.questions.forEach(q => {
+                    const ans = answers[q.id];
+                    // Optionale Fragen zählen nur in die Maximalpunktzahl, wenn sie auch beantwortet wurden
+                    if (cat.optional && !ans) return;
+
+                    const scoresMap = q.scores || {};
+                    const qMax = Math.max(...Object.values(scoresMap), 10);
+                    const qPoints = ans && scoresMap[ans] !== undefined ? scoresMap[ans] : 0;
+
+                    catEarned += qPoints;
+                    catMax += qMax;
+                });
+
+                earnedPoints += catEarned;
+                maxPossiblePoints += catMax;
+
+                if (catMax > 0) {
+                    categoryBreakdown.push({
+                        title: cat.title,
+                        emoji: cat.emoji,
+                        earned: catEarned,
+                        max: catMax,
+                        percent: Math.round((catEarned / catMax) * 100)
+                    });
+                }
+            });
+
+            const percent = maxPossiblePoints > 0 ? Math.round((earnedPoints / maxPossiblePoints) * 100) : 0;
+            const tier = COMPATIBILITY_TIERS.find(t => percent >= t.minPercent) || COMPATIBILITY_TIERS[COMPATIBILITY_TIERS.length - 1];
+
+            return {
+                earnedPoints,
+                maxPossiblePoints,
+                percent,
+                tier,
+                categoryBreakdown
+            };
+        }
+
+        /* =====================================================================
+           2. ANWENDUNGSSTATUS (STATE)
+           ===================================================================== */
+        let state = {
+            view: "login", // 'login' | 'questionnaire' | 'success' | 'admin'
+            participantName: "",
+            participantNote: "",
+            answers: {},
+            submissionTimestamp: null,
+            webhookSent: false,
+            adminSelectedSubmissionId: null
+        };
+
+        /* =====================================================================
+           3. HILFSFUNKTIONEN (UI, STORAGE, FORMATIERUNG)
+           ===================================================================== */
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            
+            const bgClass = type === "error" 
+                ? "bg-red-600 text-white" 
+                : type === "success" 
+                    ? "bg-emerald-600 text-white" 
+                    : "bg-apple-text text-white";
+
+            toast.className = `${bgClass} px-5 py-3 rounded-2xl shadow-lg text-sm font-medium flex items-center space-x-2.5 fade-in pointer-events-auto`;
+            
+            const iconName = type === "error" ? "alert-circle" : type === "success" ? "check-circle-2" : "info";
+            toast.innerHTML = `
+                <i data-lucide="${iconName}" class="w-4 h-4 shrink-0"></i>
+                <span>${escapeHtml(message)}</span>
+            `;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                toast.style.transform = "translateY(8px)";
+                toast.style.transition = "all 0.3s ease";
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function escapeHtml(str) {
+            if (!str) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function getRequiredQuestions() {
+            const req = [];
+            QUESTIONNAIRE_CATEGORIES.forEach(cat => {
+                if (!cat.optional) {
+                    cat.questions.forEach(q => req.push(q));
+                }
+            });
+            return req;
+        }
+
+        function updateProgress() {
+            const progressContainer = document.getElementById("header-progress-container");
+            if (state.view !== "questionnaire") {
+                progressContainer.classList.add("hidden");
+                progressContainer.classList.remove("flex");
+                return;
+            }
+
+            progressContainer.classList.remove("hidden");
+            progressContainer.classList.add("flex");
+
+            const required = getRequiredQuestions();
+            const answeredRequired = required.filter(q => Boolean(state.answers[q.id])).length;
+            const percent = Math.round((answeredRequired / required.length) * 100);
+
+            document.getElementById("header-progress-text").textContent = `${answeredRequired} / ${required.length} Pflichtfragen`;
+            document.getElementById("header-progress-bar").style.width = `${percent}%`;
+        }
+
+        function getStoredSubmissions() {
+            try {
+                const raw = localStorage.getItem(CONFIG.STORAGE_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error("Fehler beim Laden aus localStorage:", e);
+                return [];
+            }
+        }
+
+        function saveSubmissionLocally(record) {
+            try {
+                const list = getStoredSubmissions();
+                list.unshift(record);
+                localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(list));
+            } catch (e) {
+                console.error("Fehler beim Speichern:", e);
+            }
+        }
+
+        // Formatiert alle Antworten übersichtlich als Klartext (für E-Mail, WhatsApp, Zwischenablage)
+        function formatAnswersAsPlainText(record) {
+            const dateStr = new Date(record.submittedAt).toLocaleString("de-DE", {
+                dateStyle: "medium",
+                timeStyle: "short"
+            });
+            const scoreResult = calculateCompatibility(record.answers);
+
+            let lines = [
+                `PERSÖNLICHER KENNENLERN-FRAGEBOGEN`,
+                `Name: ${record.name}`,
+                `Datum: ${dateStr}`,
+                `Kompatibilität: ${scoreResult.percent}% (${scoreResult.earnedPoints} / ${scoreResult.maxPossiblePoints} Punkte)`,
+                `Ergebnis: ${scoreResult.tier.badge} - ${scoreResult.tier.headline}`,
+                record.note ? `Notiz: ${record.note}` : null,
+                `========================================\n`
+            ].filter(Boolean);
+
+            QUESTIONNAIRE_CATEGORIES.forEach(cat => {
+                lines.push(`${cat.emoji} ${cat.title.toUpperCase()}`);
+                cat.questions.forEach(q => {
+                    const ans = record.answers[q.id] || "Keine Angabe (übersprungen)";
+                    const pts = record.answers[q.id] && q.scores ? ` (${q.scores[record.answers[q.id]] ?? 0} Pkt.)` : "";
+                    lines.push(`${q.number}. ${q.text}`);
+                    lines.push(`   -> ${ans}${pts}\n`);
+                });
+            });
+
+            return lines.join("\n");
+        }
+
+        /* =====================================================================
+           4. ANSICHTEN (VIEWS) RENDERN
+           ===================================================================== */
+        function render() {
+            const app = document.getElementById("app-container");
+            updateProgress();
+
+            if (state.view === "login") {
+                app.innerHTML = renderLoginView();
+            } else if (state.view === "questionnaire") {
+                app.innerHTML = renderQuestionnaireView();
+            } else if (state.view === "success") {
+                app.innerHTML = renderSuccessView();
+            } else if (state.view === "admin") {
+                app.innerHTML = renderAdminView();
+            }
+
+            lucide.createIcons();
+        }
+
+        /* --- VIEW 1: PASSWORT & NAME --- */
+        function renderLoginView() {
+            return `
+                <div class="max-w-md mx-auto mt-4 sm:mt-10 fade-in">
+                    <div class="bg-white rounded-3xl p-8 sm:p-10 shadow-apple border border-apple-lightBorder/50">
+                        <div class="w-12 h-12 rounded-2xl bg-apple-bg flex items-center justify-center mb-6 text-apple-blue">
+                            <i data-lucide="key-round" class="w-6 h-6"></i>
+                        </div>
+                        
+                        <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-apple-text mb-2">
+                            Willkommen
+                        </h1>
+                        <p class="text-sm sm:text-base text-apple-secondary leading-relaxed mb-8">
+                            Dieser Fragebogen ist passwortgeschützt. Bitte gib das Zugangspasswort und deinen Namen ein, um zu starten.
+                        </p>
+
+                        <form onsubmit="handleLoginSubmit(event)" class="space-y-5">
+                            <div>
+                                <label for="access-password" class="block text-xs font-semibold uppercase tracking-wider text-apple-secondary mb-2">
+                                    Zugangspasswort
+                                </label>
+                                <div class="relative">
+                                    <input 
+                                        type="password" 
+                                        id="access-password" 
+                                        required
+                                        placeholder="Passwort eingeben..."
+                                        class="w-full px-4 py-3.5 rounded-2xl bg-apple-bg border border-transparent focus:border-apple-blue focus:bg-white focus:outline-none transition-all text-base"
+                                    />
+                                    <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-apple-secondary hover:text-apple-text p-1">
+                                        <i id="pwd-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="participant-name" class="block text-xs font-semibold uppercase tracking-wider text-apple-secondary mb-2">
+                                    Dein Name
+                                </label>
+                                <input 
+                                    type="text" 
+                                    id="participant-name" 
+                                    required
+                                    value="${escapeHtml(state.participantName)}"
+                                    placeholder="Wie heißt du?"
+                                    class="w-full px-4 py-3.5 rounded-2xl bg-apple-bg border border-transparent focus:border-apple-blue focus:bg-white focus:outline-none transition-all text-base"
+                                />
+                            </div>
+
+                            <button 
+                                type="submit" 
+                                class="w-full mt-2 py-4 px-6 bg-apple-blue hover:bg-apple-blueHover active:scale-[0.99] text-white font-medium rounded-2xl transition-all shadow-sm hover:shadow flex items-center justify-center space-x-2 text-base"
+                            >
+                                <span>Fragebogen starten</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById("access-password");
+            const icon = document.getElementById("pwd-eye-icon");
+            if (input.type === "password") {
+                input.type = "text";
+                icon.setAttribute("data-lucide", "eye-off");
+            } else {
+                input.type = "password";
+                icon.setAttribute("data-lucide", "eye");
+            }
+            lucide.createIcons();
+        }
+
+        function handleLoginSubmit(e) {
+            e.preventDefault();
+            const pwdInput = document.getElementById("access-password").value.trim();
+            const nameInput = document.getElementById("participant-name").value.trim();
+
+            if (!nameInput) {
+                showToast("Bitte gib deinen Namen ein.", "error");
+                return;
+            }
+
+            if (pwdInput !== CONFIG.ACCESS_PASSWORD) {
+                showToast("Das eingegebene Passwort ist leider nicht korrekt.", "error");
+                const pwdField = document.getElementById("access-password");
+                pwdField.classList.add("ring-2", "ring-red-400");
+                setTimeout(() => pwdField.classList.remove("ring-2", "ring-red-400"), 1500);
+                return;
+            }
+
+            state.participantName = nameInput;
+            state.view = "questionnaire";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            render();
+            showToast(`Hallo ${nameInput}! Nimm dir gerne kurz Zeit für die Fragen.`, "success");
+        }
+
+        /* --- VIEW 2: FRAGEBOGEN --- */
+        function renderQuestionnaireView() {
+            const categoriesHtml = QUESTIONNAIRE_CATEGORIES.map((cat, catIndex) => {
+                const questionsHtml = cat.questions.map(q => {
+                    const selectedOption = state.answers[q.id];
+                    
+                    const optionsHtml = q.options.map(opt => {
+                        const isSelected = selectedOption === opt;
+                        const btnClasses = isSelected
+                            ? "border-apple-blue bg-apple-blue/5 text-apple-blue font-medium shadow-xs"
+                            : "border-apple-lightBorder bg-white hover:border-gray-300 hover:bg-apple-bg/50 text-apple-text";
+                        
+                        const circleClasses = isSelected
+                            ? "border-apple-blue bg-apple-blue text-white"
+                            : "border-gray-300 bg-white";
+
+                        return `
+                            <button 
+                                type="button"
+                                onclick="selectAnswer('${q.id}', '${escapeJsString(opt)}')"
+                                class="w-full text-left px-4 py-3.5 rounded-2xl border transition-all duration-200 flex items-center justify-between group ${btnClasses}"
+                            >
+                                <span class="text-sm sm:text-base pr-3">${escapeHtml(opt)}</span>
+                                <span class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${circleClasses}">
+                                    ${isSelected ? '<i data-lucide="check" class="w-3 h-3 stroke-[3]"></i>' : ''}
+                                </span>
+                            </button>
+                        `;
+                    }).join("");
+
+                    return `
+                        <div id="question-card-${q.id}" class="pt-6 first:pt-2 border-t first:border-t-0 border-apple-lightBorder/60">
+                            <div class="flex items-start justify-between gap-2 mb-3.5">
+                                <h3 class="text-base sm:text-lg font-medium text-apple-text leading-snug">
+                                    <span class="text-apple-secondary font-normal mr-1.5">${q.number}.</span>${escapeHtml(q.text)}
+                                </h3>
+                                ${cat.optional && selectedOption ? `
+                                    <button type="button" onclick="clearAnswer('${q.id}')" class="text-xs text-apple-secondary hover:text-red-500 shrink-0 px-2 py-1 rounded-lg hover:bg-red-50 transition-colors">
+                                        Zurücksetzen
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                ${optionsHtml}
+                            </div>
+                        </div>
+                    `;
+                }).join("");
+
+                return `
+                    <section class="bg-white rounded-3xl p-6 sm:p-8 shadow-apple border border-apple-lightBorder/50 mb-6 fade-in" style="animation-delay: ${catIndex * 0.05}s">
+                        <div class="flex items-center space-x-3 mb-2">
+                            <span class="text-2xl" role="img" aria-label="${escapeHtml(cat.title)}">${cat.emoji}</span>
+                            <div>
+                                <div class="flex items-center space-x-2 flex-wrap">
+                                    <h2 class="text-lg sm:text-xl font-semibold tracking-tight text-apple-text">
+                                        ${escapeHtml(cat.title)}
+                                    </h2>
+                                    ${cat.optional ? '<span class="text-[11px] font-medium uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-apple-bg text-apple-secondary">Optional</span>' : ''}
+                                </div>
+                                <p class="text-xs sm:text-sm text-apple-secondary mt-0.5">${escapeHtml(cat.subtitle)}</p>
+                            </div>
+                        </div>
+                        <div class="mt-6 space-y-6">
+                            ${questionsHtml}
+                        </div>
+                    </section>
+                `;
+            }).join("");
+
+            return `
+                <div class="fade-in">
+                    <!-- Begrüßungs-Banner -->
+                    <div class="mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                        <div>
+                            <p class="text-xs font-semibold uppercase tracking-wider text-apple-blue mb-1">Hallo ${escapeHtml(state.participantName)}</p>
+                            <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-apple-text">
+                                Dein Fragebogen
+                            </h1>
+                            <p class="text-sm text-apple-secondary mt-1">
+                                Beantworte die Fragen ganz ehrlich nach deinem Bauchgefühl.
+                            </p>
+                        </div>
+                        <button type="button" onclick="editParticipantName()" class="self-start sm:self-auto text-xs font-medium text-apple-secondary hover:text-apple-text bg-white px-3.5 py-2 rounded-full border border-apple-lightBorder shadow-2xs flex items-center space-x-1.5 transition-colors">
+                            <i data-lucide="user-pen" class="w-3.5 h-3.5"></i>
+                            <span>Name ändern</span>
+                        </button>
+                    </div>
+
+                    <form onsubmit="handleQuestionnaireSubmit(event)">
+                        ${categoriesHtml}
+
+                        <!-- Optionale persönliche Nachricht am Ende -->
+                        <section class="bg-white rounded-3xl p-6 sm:p-8 shadow-apple border border-apple-lightBorder/50 mb-8">
+                            <label for="participant-note" class="block text-base font-semibold text-apple-text mb-1">
+                                Möchtest du noch etwas ergänzen? <span class="text-xs font-normal text-apple-secondary">(Optional)</span>
+                            </label>
+                            <p class="text-xs sm:text-sm text-apple-secondary mb-3">
+                                Falls du zu einer Antwort noch kurz etwas erklären möchtest, ist hier Platz dafür.
+                            </p>
+                            <textarea 
+                                id="participant-note" 
+                                rows="3"
+                                oninput="state.participantNote = this.value"
+                                placeholder="Deine optionale Nachricht..."
+                                class="w-full px-4 py-3 rounded-2xl bg-apple-bg border border-transparent focus:border-apple-blue focus:bg-white focus:outline-none transition-all text-sm sm:text-base resize-none"
+                            >${escapeHtml(state.participantNote)}</textarea>
+                        </section>
+
+                        <!-- Absenden Button -->
+                        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-white rounded-3xl p-6 shadow-apple border border-apple-lightBorder/50">
+                            <div class="text-center sm:text-left">
+                                <p class="text-sm font-medium text-apple-text">Alles ausgefüllt?</p>
+                                <p class="text-xs text-apple-secondary">Nach dem Absenden siehst du sofort deine Auswertung und deine PDF-Datei wird direkt heruntergeladen.</p>
+                            </div>
+                            <button 
+                                type="submit" 
+                                id="submit-btn"
+                                class="w-full sm:w-auto py-4 px-8 bg-apple-blue hover:bg-apple-blueHover active:scale-[0.99] text-white font-medium rounded-2xl transition-all shadow-sm hover:shadow flex items-center justify-center space-x-2 text-base shrink-0"
+                            >
+                                <span>Auswerten & PDF herunterladen</span>
+                                <i data-lucide="file-down" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            `;
+        }
+
+        function escapeJsString(str) {
+            return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+        }
+
+        function selectAnswer(questionId, optionValue) {
+            state.answers[questionId] = optionValue;
+            render();
+        }
+
+        function clearAnswer(questionId) {
+            delete state.answers[questionId];
+            render();
+        }
+
+        function editParticipantName() {
+            openModal(`
+                <h3 class="text-lg font-semibold text-apple-text mb-2">Namen ändern</h3>
+                <p class="text-sm text-apple-secondary mb-4">Gib hier deinen Namen ein:</p>
+                <input type="text" id="modal-name-input" value="${escapeHtml(state.participantName)}" class="w-full px-4 py-3 rounded-2xl bg-apple-bg border border-transparent focus:border-apple-blue focus:bg-white focus:outline-none text-base mb-5" />
+                <div class="flex justify-end space-x-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-apple-secondary hover:bg-apple-bg">Abbrechen</button>
+                    <button type="button" onclick="saveEditedName()" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-apple-blue text-white hover:bg-apple-blueHover">Speichern</button>
+                </div>
+            `);
+            setTimeout(() => document.getElementById("modal-name-input")?.focus(), 50);
+        }
+
+        function saveEditedName() {
+            const val = document.getElementById("modal-name-input")?.value.trim();
+            if (val) {
+                state.participantName = val;
+                closeModal();
+                render();
+            }
+        }
+
+        async function handleQuestionnaireSubmit(e) {
+            e.preventDefault();
+
+            // Prüfen, ob alle Pflichtfragen (1-14) beantwortet wurden
+            const required = getRequiredQuestions();
+            const firstUnanswered = required.find(q => !state.answers[q.id]);
+
+            if (firstUnanswered) {
+                showToast(`Bitte beantworte noch Frage ${firstUnanswered.number}.`, "error");
+                const el = document.getElementById(`question-card-${firstUnanswered.id}`);
+                if (el) {
+                    el.scrollIntoView({ behavior: "smooth", block: "center" });
+                    el.classList.add("ring-2", "ring-amber-400", "rounded-2xl", "p-3", "-m-3");
+                    setTimeout(() => el.classList.remove("ring-2", "ring-amber-400", "rounded-2xl", "p-3", "-m-3"), 2200);
+                }
+                return;
+            }
+
+            const submitBtn = document.getElementById("submit-btn");
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `<span>Wird verarbeitet...</span>`;
+            }
+
+            const timestamp = new Date().toISOString();
+            const scoreResult = calculateCompatibility(state.answers);
+            const record = {
+                id: "sub_" + Date.now(),
+                name: state.participantName,
+                note: state.participantNote.trim(),
+                submittedAt: timestamp,
+                scorePercent: scoreResult.percent,
+                scorePoints: `${scoreResult.earnedPoints}/${scoreResult.maxPossiblePoints}`,
+                scoreBadge: scoreResult.tier.badge,
+                answers: { ...state.answers }
+            };
+
+            // 1. Lokal im Browser speichern (für die Admin-Übersicht)
+            saveSubmissionLocally(record);
+            state.submissionTimestamp = timestamp;
+
+            // 2. Falls eine Webhook-URL (z.B. Formspree / Web3Forms) hinterlegt ist, direkt im Hintergrund senden
+            if (CONFIG.WEBHOOK_URL) {
+                try {
+                    const response = await fetch(CONFIG.WEBHOOK_URL, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Accept": "application/json"
+                        },
+                        body: JSON.stringify({
+                            Name: record.name,
+                            Datum: new Date(timestamp).toLocaleString("de-DE"),
+                            Kompatibilitaet: `${scoreResult.percent}% (${scoreResult.tier.badge})`,
+                            Punkte: record.scorePoints,
+                            Notiz: record.note,
+                            Zusammenfassung: formatAnswersAsPlainText(record),
+                            Antworten_JSON: record.answers
+                        })
+                    });
+                    if (response.ok) {
+                        state.webhookSent = true;
+                    }
+                } catch (err) {
+                    console.warn("Webhook-Übertragung fehlgeschlagen, Fallback über E-Mail/Kopieren verfügbar:", err);
+                }
+            }
+
+            state.view = "success";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            render();
+
+            // PDF direkt beim Absenden automatisch herunterladen
+            setTimeout(() => {
+                downloadAnswersAsPdf(record);
+            }, 350);
+        }
+
+        /* --- VIEW 3: ERFOLGS- & ÜBERTRAGUNGSANSICHT --- */
+        function renderSuccessView() {
+            const record = {
+                name: state.participantName,
+                note: state.participantNote,
+                submittedAt: state.submissionTimestamp || new Date().toISOString(),
+                answers: state.answers
+            };
+
+            const result = calculateCompatibility(state.answers);
+            const { tier, percent, earnedPoints, maxPossiblePoints, categoryBreakdown } = result;
+
+            // Kategorie-Balken für die lustige Auswertung
+            const breakdownHtml = categoryBreakdown.map(cat => `
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs font-medium">
+                        <span class="text-apple-text">${cat.emoji} ${escapeHtml(cat.title)}</span>
+                        <span class="text-apple-secondary">${cat.percent}% (${cat.earned}/${cat.max} Pkt.)</span>
+                    </div>
+                    <div class="w-full h-2 bg-apple-bg rounded-full overflow-hidden">
+                        <div class="h-full ${tier.barColor} rounded-full transition-all duration-700" style="width: ${cat.percent}%"></div>
+                    </div>
+                </div>
+            `).join("");
+
+            // Zusammenfassung der Antworten für die Vorschau
+            const summaryHtml = QUESTIONNAIRE_CATEGORIES.map(cat => {
+                const items = cat.questions.map(q => {
+                    const ans = state.answers[q.id];
+                    return `
+                        <div class="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 border-b border-apple-lightBorder/50 last:border-0 text-sm">
+                            <span class="text-apple-secondary">${q.number}. ${escapeHtml(q.text)}</span>
+                            <span class="font-medium text-apple-text sm:text-right shrink-0">${ans ? escapeHtml(ans) : '<span class="italic text-gray-400">Übersprungen</span>'}</span>
+                        </div>
+                    `;
+                }).join("");
+
+                return `
+                    <div class="mb-5 last:mb-0">
+                        <h4 class="text-xs font-semibold uppercase tracking-wider text-apple-blue mb-2">${cat.emoji} ${escapeHtml(cat.title)}</h4>
+                        <div class="bg-apple-bg/70 rounded-2xl px-4 py-1">
+                            ${items}
+                        </div>
+                    </div>
+                `;
+            }).join("");
+
+            return `
+                <div class="fade-in space-y-6">
+                    <!-- LUSTIGE KOMPATIBILITÄTS-AUSWERTUNG -->
+                    <div class="bg-white rounded-3xl p-8 sm:p-10 shadow-apple border ${tier.borderColor} text-center relative overflow-hidden">
+                        <div class="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase ${tier.accentBg} ${tier.accentText} mb-5">
+                            <span>${tier.badge}</span>
+                        </div>
+
+                        <div class="text-5xl sm:text-6xl mb-4 select-none">${tier.emoji}</div>
+
+                        <div class="mb-3">
+                            <span class="text-4xl sm:text-5xl font-bold tracking-tight text-apple-text">${percent}%</span>
+                            <span class="block text-xs font-medium text-apple-secondary mt-1">Kompatibilitäts-Score (${earnedPoints} von ${maxPossiblePoints} Punkten)</span>
+                        </div>
+
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-apple-text mt-4 mb-2">
+                            ${escapeHtml(tier.headline)}
+                        </h1>
+                        
+                        <p class="text-sm sm:text-base text-apple-secondary max-w-lg mx-auto leading-relaxed mb-8">
+                            ${escapeHtml(tier.subtext)}
+                        </p>
+
+                        <!-- Detail-Balken pro Kategorie -->
+                        <div class="max-w-md mx-auto text-left bg-white border border-apple-lightBorder/80 rounded-2xl p-4 sm:p-5 space-y-3.5 mb-8">
+                            <div class="text-xs font-semibold uppercase tracking-wider text-apple-secondary mb-1">Dein Vibe-Check im Detail</div>
+                            ${breakdownHtml}
+                        </div>
+
+                        <!-- Übertragungs-Aktionen -->
+                        <div class="border-t border-apple-lightBorder/60 pt-7">
+                            <p class="text-xs font-medium text-apple-secondary mb-4">
+                                Dein PDF-Ergebnis (${percent}% Match) wurde automatisch heruntergeladen. Falls nicht, kannst du es hier erneut laden oder für WhatsApp kopieren:
+                            </p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto text-left">
+                                <!-- 1. Direkter PDF-Download (Hauptaktion) -->
+                                <button type="button" onclick="downloadAnswersAsPdf()" 
+                                    class="col-span-1 sm:col-span-2 py-4 px-6 bg-apple-blue hover:bg-apple-blueHover active:scale-[0.99] text-white font-medium rounded-2xl transition-all shadow-sm hover:shadow flex items-center justify-center space-x-2.5 text-base">
+                                    <i data-lucide="file-down" class="w-5 h-5"></i>
+                                    <span>Ergebnis & Antworten als PDF herunterladen</span>
+                                </button>
+
+                                <!-- 2. Für WhatsApp / Messenger kopieren -->
+                                <button type="button" onclick="copyAnswersToClipboard()" 
+                                    class="py-3.5 px-5 bg-apple-bg hover:bg-apple-lightBorder/60 text-apple-text font-medium rounded-2xl transition-all flex items-center justify-center space-x-2 text-sm">
+                                    <i data-lucide="copy" class="w-4 h-4 text-apple-blue"></i>
+                                    <span>Für WhatsApp kopieren</span>
+                                </button>
+
+                                <!-- 3. JSON Datei herunterladen -->
+                                <button type="button" onclick="downloadCurrentAsJson()" 
+                                    class="py-3.5 px-5 bg-apple-bg hover:bg-apple-lightBorder/60 text-apple-text font-medium rounded-2xl transition-all flex items-center justify-center space-x-2 text-sm">
+                                    <i data-lucide="download" class="w-4 h-4 text-apple-blue"></i>
+                                    <span>Als JSON speichern</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Übersicht der eigenen Antworten -->
+                    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-apple border border-apple-lightBorder/50">
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="text-lg font-semibold text-apple-text">Deine Antworten im Überblick</h3>
+                            <button type="button" onclick="backToEdit()" class="text-xs font-medium text-apple-blue hover:underline">
+                                Antworten bearbeiten
+                            </button>
+                        </div>
+                        ${summaryHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function backToEdit() {
+            state.view = "questionnaire";
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            render();
+        }
+
+        function copyAnswersToClipboard() {
+            const record = {
+                name: state.participantName,
+                note: state.participantNote,
+                submittedAt: state.submissionTimestamp || new Date().toISOString(),
+                answers: state.answers
+            };
+            const text = formatAnswersAsPlainText(record);
+
+            // Zuverlässiges Kopieren über temporäres Textarea (iFrame-kompatibel)
+            const textarea = document.createElement("textarea");
+            textarea.value = text;
+            textarea.style.position = "fixed";
+            textarea.style.opacity = "0";
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand("copy");
+                showToast("Antworten kopiert! Du kannst sie jetzt in WhatsApp oder einer Nachricht einfügen.", "success");
+            } catch (err) {
+                showToast("Kopieren fehlgeschlagen. Bitte nutze den PDF- oder E-Mail-Button.", "error");
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function downloadCurrentAsJson() {
+            const record = {
+                id: "sub_" + Date.now(),
+                name: state.participantName,
+                note: state.participantNote,
+                submittedAt: state.submissionTimestamp || new Date().toISOString(),
+                answers: state.answers
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(record, null, 2));
+            const downloadAnchor = document.createElement("a");
+            const safeName = state.participantName.replace(/[^a-z0-9äöüß]/gi, "_").toLowerCase();
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `fragebogen_${safeName}.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+            showToast("JSON-Datei wurde heruntergeladen.");
+        }
+
+        // Erstellt ein sauber gestaltetes DIN-A4 PDF mit allen Fragen, Antworten, Name & Datum
+        function downloadAnswersAsPdf(customRecord = null) {
+            try {
+                if (!window.jspdf || !window.jspdf.jsPDF) {
+                    showToast("PDF-Modul wird noch geladen, bitte kurz warten...", "error");
+                    return;
+                }
+
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF({
+                    orientation: "portrait",
+                    unit: "mm",
+                    format: "a4"
+                });
+
+                const record = customRecord || {
+                    name: state.participantName,
+                    note: state.participantNote,
+                    submittedAt: state.submissionTimestamp || new Date().toISOString(),
+                    answers: state.answers
+                };
+
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                const margin = 18;
+                const contentWidth = pageWidth - margin * 2;
+                let y = 20;
+
+                // Hilfsfunktion: Emojis für Standard-PDF-Schriftarten bereinigen & Typografie vereinheitlichen
+                const cleanPdfText = (str) => {
+                    if (!str) return "";
+                    return String(str)
+                        .replace(/Çay/g, "Cay")
+                        .replace(/çay/g, "cay")
+                        .replace(/[^\x20-\x7E\xA0-\xFF–—„“‚‘•]/g, "")
+                        .replace(/\s+/g, " ")
+                        .trim();
+                };
+
+                // Hilfsfunktion: Seitenumbruch prüfen
+                const checkPageBreak = (neededHeight) => {
+                    if (y + neededHeight > pageHeight - 20) {
+                        doc.addPage();
+                        y = 20;
+                        return true;
+                    }
+                    return false;
+                };
+
+                // --- KOPFZEILE / HEADER-KARTE ---
+                const scoreResult = calculateCompatibility(record.answers);
+                doc.setFillColor(245, 245, 247); // Apple Hellgrau (#F5F5F7)
+                doc.roundedRect(margin, y, contentWidth, record.note ? 43 : 35, 4, 4, "F");
+
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(17);
+                doc.setTextColor(29, 29, 31); // #1D1D1F
+                doc.text("Persönlicher Kennenlern-Fragebogen", margin + 6, y + 10);
+
+                const dateFormatted = new Date(record.submittedAt).toLocaleString("de-DE", {
+                    dateStyle: "long",
+                    timeStyle: "short"
+                });
+
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(10);
+                doc.setTextColor(110, 110, 115);
+                doc.text(`Teilnehmer: ${cleanPdfText(record.name)}   •   Datum: ${dateFormatted}`, margin + 6, y + 18);
+
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(10);
+                doc.setTextColor(0, 113, 227);
+                doc.text(`Ergebnis: ${scoreResult.percent}% Match (${scoreResult.earnedPoints}/${scoreResult.maxPossiblePoints} Pkt.) - ${cleanPdfText(scoreResult.tier.headline)}`, margin + 6, y + 26);
+
+                if (record.note) {
+                    doc.setFont("helvetica", "italic");
+                    doc.setFontSize(9.5);
+                    doc.setTextColor(70, 70, 75);
+                    const noteLines = doc.splitTextToSize(`Notiz: "${cleanPdfText(record.note)}"`, contentWidth - 12);
+                    doc.text(noteLines[0], margin + 6, y + 34);
+                }
+
+                y += (record.note ? 51 : 43);
+
+                // --- KATEGORIEN & FRAGEN ---
+                QUESTIONNAIRE_CATEGORIES.forEach((cat, catIdx) => {
+                    const catTitle = cleanPdfText(cat.title) + (cat.optional ? " (Freiwillig)" : "");
+                    
+                    // Kategorie-Header braucht ca. 26mm Platz (inkl. erster Frage)
+                    checkPageBreak(26);
+
+                    if (catIdx > 0) {
+                        y += 3;
+                    }
+
+                    // Kategorie-Balken
+                    doc.setFillColor(240, 247, 255); // Sanftes Apple-Blau (#F0F7FF)
+                    doc.roundedRect(margin, y, contentWidth, 9, 2, 2, "F");
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(11);
+                    doc.setTextColor(0, 113, 227); // #0071E3
+                    doc.text(catTitle, margin + 4, y + 6.2);
+                    y += 14;
+
+                    // Einzelne Fragen der Kategorie
+                    cat.questions.forEach((q) => {
+                        const qText = `${q.number}. ${cleanPdfText(q.text)}`;
+                        const rawAnswer = record.answers[q.id];
+                        const aText = rawAnswer ? cleanPdfText(rawAnswer) : "Keine Angabe (übersprungen)";
+
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(10);
+                        const qLines = doc.splitTextToSize(qText, contentWidth - 4);
+
+                        doc.setFont("helvetica", "normal");
+                        doc.setFontSize(10);
+                        const aLines = doc.splitTextToSize(`Antwort: ${aText}`, contentWidth - 8);
+
+                        const blockHeight = (qLines.length * 4.8) + (aLines.length * 4.8) + 6;
+                        checkPageBreak(blockHeight);
+
+                        // Frage drucken
+                        doc.setFont("helvetica", "bold");
+                        doc.setFontSize(10);
+                        doc.setTextColor(29, 29, 31);
+                        doc.text(qLines, margin + 2, y);
+                        y += qLines.length * 4.8 + 1;
+
+                        // Antwort hervorgehoben drucken
+                        if (rawAnswer) {
+                            doc.setFont("helvetica", "bold");
+                            doc.setTextColor(0, 113, 227); // Apple Blau für gegebene Antwort
+                        } else {
+                            doc.setFont("helvetica", "italic");
+                            doc.setTextColor(134, 134, 139);
+                        }
+                        doc.text(aLines, margin + 5, y);
+                        y += aLines.length * 4.8 + 2.5;
+
+                        // Dezente Trennlinie
+                        doc.setDrawColor(235, 235, 240);
+                        doc.setLineWidth(0.2);
+                        doc.line(margin + 2, y, pageWidth - margin - 2, y);
+                        y += 3.5;
+                    });
+                });
+
+                // --- FUSSZEILE MIT SEITENZAHLEN AUF ALLEN SEITEN ---
+                const totalPages = doc.internal.getNumberOfPages();
+                for (let i = 1; i <= totalPages; i++) {
+                    doc.setPage(i);
+                    doc.setFont("helvetica", "normal");
+                    doc.setFontSize(8.5);
+                    doc.setTextColor(150, 150, 155);
+                    doc.text(
+                        `Vertrauliches Kennenlern-Profil • ${cleanPdfText(record.name)}`,
+                        margin,
+                        pageHeight - 10
+                    );
+                    doc.text(
+                        `Seite ${i} von ${totalPages}`,
+                        pageWidth - margin,
+                        pageHeight - 10,
+                        { align: "right" }
+                    );
+                }
+
+                // Dateiname generieren und speichern
+                const safeName = (record.name || "teilnehmer")
+                    .replace(/[^a-z0-9äöüß]/gi, "_")
+                    .replace(/_+/g, "_")
+                    .toLowerCase();
+                const dateSlug = new Date(record.submittedAt).toISOString().slice(0, 10);
+                doc.save(`Kennenlern_Fragebogen_${safeName}_${dateSlug}.pdf`);
+
+                showToast("PDF wurde erfolgreich erstellt und heruntergeladen!", "success");
+            } catch (err) {
+                console.error("PDF-Export Fehler:", err);
+                showToast("Fehler beim Erstellen der PDF-Datei.", "error");
+            }
+        }
+
+        /* =====================================================================
+           5. ADMIN / AUSWERTUNGS-ANSICHT
+           ===================================================================== */
+        function openAdminModal() {
+            if (state.view === "admin") {
+                state.view = "login";
+                render();
+                return;
+            }
+
+            openModal(`
+                <div class="flex items-center space-x-3 mb-4">
+                    <div class="w-10 h-10 rounded-2xl bg-apple-bg flex items-center justify-center text-apple-text">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold text-apple-text">Auswertungs-Bereich</h3>
+                        <p class="text-xs text-apple-secondary">Nur für den Ersteller des Fragebogens</p>
+                    </div>
+                </div>
+                <form onsubmit="handleAdminLogin(event)">
+                    <input 
+                        type="password" 
+                        id="admin-pwd-input" 
+                        placeholder="Admin-Passwort eingeben..." 
+                        required
+                        class="w-full px-4 py-3 rounded-2xl bg-apple-bg border border-transparent focus:border-apple-blue focus:bg-white focus:outline-none text-base mb-4" 
+                    />
+                    <div class="flex justify-end space-x-2">
+                        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-apple-secondary hover:bg-apple-bg">Abbrechen</button>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-apple-text text-white hover:bg-black">Öffnen</button>
+                    </div>
+                </form>
+            `);
+            setTimeout(() => document.getElementById("admin-pwd-input")?.focus(), 50);
+        }
+
+        function handleAdminLogin(e) {
+            e.preventDefault();
+            const val = document.getElementById("admin-pwd-input")?.value.trim();
+            if (val === CONFIG.ADMIN_PASSWORD) {
+                closeModal();
+                const subs = getStoredSubmissions();
+                state.adminSelectedSubmissionId = subs.length > 0 ? subs[0].id : null;
+                state.view = "admin";
+                render();
+            } else {
+                showToast("Falsches Admin-Passwort.", "error");
+            }
+        }
+
+        function renderAdminView() {
+            const submissions = getStoredSubmissions();
+            const selectedSub = submissions.find(s => s.id === state.adminSelectedSubmissionId) || submissions[0];
+
+            const listHtml = submissions.length === 0 
+                ? `<p class="text-sm text-apple-secondary py-6 text-center">Noch keine Einträge auf diesem Gerät vorhanden.</p>`
+                : submissions.map(sub => {
+                    const isSelected = selectedSub && selectedSub.id === sub.id;
+                    const dateShort = new Date(sub.submittedAt).toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
+                    const subScore = calculateCompatibility(sub.answers);
+                    return `
+                        <button onclick="selectAdminSubmission('${sub.id}')" 
+                            class="w-full text-left p-3.5 rounded-2xl transition-all flex items-center justify-between ${isSelected ? 'bg-apple-blue text-white shadow-xs' : 'hover:bg-apple-bg text-apple-text'}">
+                            <div>
+                                <div class="font-medium text-sm flex items-center gap-1.5">
+                                    <span>${escapeHtml(sub.name)}</span>
+                                    <span class="text-[11px] px-1.5 py-0.5 rounded-md font-semibold ${isSelected ? 'bg-white/20 text-white' : 'bg-apple-bg text-apple-blue'}">${subScore.percent}%</span>
+                                </div>
+                                <div class="text-xs ${isSelected ? 'text-blue-100' : 'text-apple-secondary'}">${dateShort}</div>
+                            </div>
+                            <i data-lucide="chevron-right" class="w-4 h-4 opacity-70"></i>
+                        </button>
+                    `;
+                }).join("");
+
+            let detailHtml = "";
+            if (selectedSub) {
+                const fullDate = new Date(selectedSub.submittedAt).toLocaleString("de-DE", { dateStyle: "long", timeStyle: "short" });
+                const subScore = calculateCompatibility(selectedSub.answers);
+                const categoriesHtml = QUESTIONNAIRE_CATEGORIES.map(cat => {
+                    const qRows = cat.questions.map(q => {
+                        const ans = selectedSub.answers[q.id];
+                        const pts = ans && q.scores ? q.scores[ans] : null;
+                        return `
+                            <div class="py-3 border-b border-apple-lightBorder/50 last:border-0 flex items-start justify-between gap-3">
+                                <div>
+                                    <div class="text-xs text-apple-secondary mb-1">${q.number}. ${escapeHtml(q.text)}</div>
+                                    <div class="text-sm font-medium text-apple-text">${ans ? escapeHtml(ans) : '<span class="italic text-gray-400">Keine Angabe</span>'}</div>
+                                </div>
+                                ${pts !== null ? `<span class="text-xs font-semibold px-2 py-1 rounded-lg bg-apple-bg text-apple-secondary shrink-0">${pts} Pkt.</span>` : ''}
+                            </div>
+                        `;
+                    }).join("");
+
+                    return `
+                        <div class="bg-white rounded-3xl p-6 shadow-apple border border-apple-lightBorder/50 mb-4">
+                            <h4 class="text-sm font-semibold text-apple-blue mb-3">${cat.emoji} ${escapeHtml(cat.title)}</h4>
+                            <div>${qRows}</div>
+                        </div>
+                    `;
+                }).join("");
+
+                detailHtml = `
+                    <div class="space-y-4">
+                        <div class="bg-white rounded-3xl p-6 shadow-apple border border-apple-lightBorder/50 flex items-start justify-between gap-4">
+                            <div>
+                                <div class="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${subScore.tier.accentBg} ${subScore.tier.accentText} mb-2">
+                                    <span>${subScore.percent}% Match • ${subScore.tier.badge}</span>
+                                </div>
+                                <h2 class="text-2xl font-semibold text-apple-text">${escapeHtml(selectedSub.name)}</h2>
+                                <p class="text-xs text-apple-secondary mt-1">Ausgefüllt am ${fullDate} • ${subScore.earnedPoints} von ${subScore.maxPossiblePoints} Punkten</p>
+                                ${selectedSub.note ? `<p class="mt-3 text-sm bg-apple-bg px-3.5 py-2 rounded-xl text-apple-text inline-block">„${escapeHtml(selectedSub.note)}“</p>` : ''}
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <button id="admin-pdf-btn" type="button"
+                                    title="Als PDF herunterladen"
+                                    class="px-3.5 py-2.5 bg-apple-bg hover:bg-apple-lightBorder/60 text-apple-text text-xs font-medium rounded-xl transition-colors flex items-center space-x-1.5">
+                                    <i data-lucide="file-text" class="w-4 h-4 text-apple-blue"></i>
+                                    <span>PDF</span>
+                                </button>
+                                <button type="button" onclick="confirmDeleteSubmission('${selectedSub.id}', '${escapeJsString(selectedSub.name)}')" 
+                                    title="Eintrag löschen"
+                                    class="p-2.5 text-red-500 hover:bg-red-50 rounded-xl transition-colors">
+                                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        ${categoriesHtml}
+                    </div>
+                `;
+            }
+
+            // Event-Listener für den Admin-PDF-Button nach dem Rendern sicher verknüpfen
+            if (selectedSub) {
+                setTimeout(() => {
+                    const pdfBtn = document.getElementById("admin-pdf-btn");
+                    if (pdfBtn) {
+                        pdfBtn.onclick = () => downloadAnswersAsPdf(selectedSub);
+                    }
+                }, 0);
+            }
+
+            return `
+                <div class="fade-in">
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                        <div>
+                            <h1 class="text-2xl font-semibold text-apple-text">Auswertungen</h1>
+                            <p class="text-xs sm:text-sm text-apple-secondary">Gespeicherte Antworten & importierte JSON-Profile</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <label class="cursor-pointer px-3.5 py-2 bg-white border border-apple-lightBorder hover:bg-apple-bg rounded-xl text-xs font-medium text-apple-text flex items-center space-x-1.5 transition-colors">
+                                <i data-lucide="upload" class="w-3.5 h-3.5 text-apple-blue"></i>
+                                <span>JSON importieren</span>
+                                <input type="file" accept=".json" onchange="importJsonSubmission(event)" class="hidden" />
+                            </label>
+                            ${submissions.length > 0 ? `
+                                <button type="button" onclick="exportAllAsCsv()" class="px-3.5 py-2 bg-white border border-apple-lightBorder hover:bg-apple-bg rounded-xl text-xs font-medium text-apple-text flex items-center space-x-1.5 transition-colors">
+                                    <i data-lucide="table" class="w-3.5 h-3.5 text-emerald-600"></i>
+                                    <span>CSV Export</span>
+                                </button>
+                            ` : ''}
+                            <button type="button" onclick="exitAdminView()" class="px-3.5 py-2 bg-apple-text text-white rounded-xl text-xs font-medium hover:bg-black transition-colors">
+                                Schließen
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="md:col-span-1">
+                            <div class="bg-white rounded-3xl p-4 shadow-apple border border-apple-lightBorder/50 space-y-1.5">
+                                <div class="px-2 py-1 text-xs font-semibold uppercase tracking-wider text-apple-secondary">
+                                    Teilnehmer (${submissions.length})
+                                </div>
+                                ${listHtml}
+                            </div>
+                        </div>
+                        <div class="md:col-span-2">
+                            ${detailHtml || `<div class="bg-white rounded-3xl p-10 text-center text-apple-secondary text-sm shadow-apple">Wähle einen Eintrag aus oder importiere eine erhaltene JSON-Datei.</div>`}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function selectAdminSubmission(id) {
+            state.adminSelectedSubmissionId = id;
+            render();
+        }
+
+        function exitAdminView() {
+            state.view = "login";
+            render();
+        }
+
+        function confirmDeleteSubmission(id, name) {
+            openModal(`
+                <h3 class="text-lg font-semibold text-apple-text mb-2">Eintrag löschen?</h3>
+                <p class="text-sm text-apple-secondary mb-5">Möchtest du die Antworten von <strong>${escapeHtml(name)}</strong> wirklich unwiderruflich löschen?</p>
+                <div class="flex justify-end space-x-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-apple-secondary hover:bg-apple-bg">Abbrechen</button>
+                    <button type="button" onclick="deleteSubmission('${id}')" class="px-5 py-2.5 rounded-xl text-sm font-medium bg-red-600 text-white hover:bg-red-700">Löschen</button>
+                </div>
+            `);
+        }
+
+        function deleteSubmission(id) {
+            const list = getStoredSubmissions().filter(s => s.id !== id);
+            localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(list));
+            state.adminSelectedSubmissionId = list.length > 0 ? list[0].id : null;
+            closeModal();
+            render();
+            showToast("Eintrag gelöscht.");
+        }
+
+        function importJsonSubmission(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (parsed && parsed.name && parsed.answers) {
+                        parsed.id = parsed.id || ("imp_" + Date.now());
+                        saveSubmissionLocally(parsed);
+                        state.adminSelectedSubmissionId = parsed.id;
+                        render();
+                        showToast(`Profil von ${parsed.name} erfolgreich importiert!`, "success");
+                    } else {
+                        showToast("Ungültiges Dateiformat.", "error");
+                    }
+                } catch (err) {
+                    showToast("Fehler beim Lesen der JSON-Datei.", "error");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function exportAllAsCsv() {
+            const submissions = getStoredSubmissions();
+            if (!submissions.length) return;
+
+            const allQuestions = [];
+            QUESTIONNAIRE_CATEGORIES.forEach(c => c.questions.forEach(q => allQuestions.push(q)));
+
+            const headers = ["Name", "Datum", "Notiz", ...allQuestions.map(q => `${q.number}. ${q.text}`)];
+            const rows = submissions.map(sub => {
+                const dateStr = new Date(sub.submittedAt).toLocaleString("de-DE");
+                return [
+                    sub.name,
+                    dateStr,
+                    sub.note || "",
+                    ...allQuestions.map(q => sub.answers[q.id] || "")
+                ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(";");
+            });
+
+            const csvContent = "\uFEFF" + [headers.map(h => `"${h.replace(/"/g, '""')}"`).join(";"), ...rows].join("\n");
+            const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `kennenlern_auswertung_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast("CSV-Tabelle heruntergeladen.");
+        }
+
+        /* =====================================================================
+           6. MODAL STEUERUNG & INITIALISIERUNG
+           ===================================================================== */
+        function openModal(html) {
+            const overlay = document.getElementById("modal-overlay");
+            const content = document.getElementById("modal-content");
+            content.innerHTML = html;
+            overlay.classList.remove("hidden");
+            overlay.classList.add("flex");
+            lucide.createIcons();
+        }
+
+        function closeModal() {
+            const overlay = document.getElementById("modal-overlay");
+            overlay.classList.add("hidden");
+            overlay.classList.remove("flex");
+        }
+
+        // Schließen bei Klick außerhalb des Modals
+        document.getElementById("modal-overlay").addEventListener("click", function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // Initiales Rendern beim Laden der Seite
+        window.addEventListener("DOMContentLoaded", () => {
+            render();
+        });
+    </script>
+</body>
+</html>
